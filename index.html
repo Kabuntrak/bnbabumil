@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SIP-BUMIL — Pendataan BNBA Ibu Hamil | UPT Puskesmas Pabuaran</title>
+  <meta name="description" content="Sistem Informasi Pendataan By Name By Address (BNBA) Ibu Hamil UPT Puskesmas Pabuaran.">
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#c2185b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SIP-BUMIL">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <!-- CDN (URL harus sama dengan daftar CDN_ASSETS di sw.js) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ======================================================================
+     HALAMAN LOGIN
+     ====================================================================== -->
+<section id="view-login">
+  <div class="login-card">
+    <div class="text-center mb-3">
+      <div class="login-logo"><i class="bi bi-heart-pulse-fill"></i></div>
+      <h1 class="login-title h3 mb-0">SIP-BUMIL</h1>
+      <div class="login-sub">Pendataan BNBA Ibu Hamil<br>UPT Puskesmas Pabuaran</div>
+    </div>
+
+    <div class="card">
+      <div class="card-body p-4">
+        <form id="loginForm" novalidate autocomplete="on">
+          <div class="mb-3">
+            <label for="loginUsername" class="form-label">Username</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-person"></i></span>
+              <input type="text" class="form-control" id="loginUsername" name="username"
+                     autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="loginPassword" class="form-label">Password</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-lock"></i></span>
+              <input type="password" class="form-control" id="loginPassword" name="password"
+                     autocomplete="current-password" required>
+              <button class="btn btn-outline-secondary btn-icon" type="button" id="btnTogglePassword"
+                      aria-label="Tampilkan password"><i class="bi bi-eye"></i></button>
+            </div>
+          </div>
+
+          <div class="alert alert-danger py-2 small" id="loginError" role="alert" hidden></div>
+
+          <button type="submit" class="btn btn-primary w-100 btn-lg" id="btnLogin">
+            <i class="bi bi-box-arrow-in-right"></i> Masuk
+          </button>
+        </form>
+
+        <div class="text-center mt-3">
+          <span class="net-status online" data-net-status>
+            <span class="dot"></span><span class="net-text">Online</span>
+          </span>
+        </div>
+
+        <!-- Pengaturan URL API (Web App GAS) -->
+        <details class="mt-3 small">
+          <summary class="text-muted">Pengaturan Server</summary>
+          <div class="mt-2">
+            <label for="apiUrlInput" class="form-label small">URL Web App Google Apps Script</label>
+            <input type="url" class="form-control form-control-sm" id="apiUrlInput"
+                   placeholder="https://script.google.com/macros/s/.../exec">
+            <div class="d-flex gap-2 mt-2">
+              <button type="button" class="btn btn-sm btn-outline-primary flex-fill" id="btnSaveApiUrl">
+                <i class="bi bi-save"></i> Simpan
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" id="btnTestApi">
+                <i class="bi bi-plug"></i> Tes Koneksi
+              </button>
+            </div>
+            <div class="form-text" id="apiTestResult"></div>
+          </div>
+        </details>
+      </div>
+    </div>
+    <p class="text-center text-muted small mt-3 mb-0">© UPT Puskesmas Pabuaran · <span id="appVersion">v1.0.0</span></p>
+  </div>
+</section>
+
+<!-- ======================================================================
+     APLIKASI UTAMA (setelah login)
+     ====================================================================== -->
+<section id="view-app" hidden>
+
+  <!-- HEADER -->
+  <header class="app-header">
+    <div class="app-brand">
+      <div class="brand-icon"><i class="bi bi-heart-pulse-fill"></i></div>
+      <div class="brand-text">
+        <div class="brand-name">SIP-BUMIL</div>
+        <div class="brand-user">
+          <span id="headerUserName">-</span> · <span id="headerUserRole">-</span>
+        </div>
+      </div>
+    </div>
+
+    <span class="net-status online" id="netStatus" data-net-status title="Status koneksi">
+      <span class="dot"></span><span class="net-text">Online</span>
+    </span>
+
+    <button type="button" class="btn btn-header" id="btnSync" title="Sinkronkan data offline" aria-label="Sinkronkan">
+      <i class="bi bi-arrow-repeat"></i>
+      <span class="pending-badge" id="pendingCount" hidden>0</span>
+    </button>
+
+    <div class="dropdown">
+      <button class="btn btn-header" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menu akun">
+        <i class="bi bi-person-circle"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow">
+        <li><h6 class="dropdown-header" id="menuUserInfo">-</h6></li>
+        <li><button class="dropdown-item py-2" type="button" id="btnRefreshData"><i class="bi bi-cloud-download me-2"></i>Muat Ulang Data</button></li>
+        <li><button class="dropdown-item py-2" type="button" id="btnChangePassword"><i class="bi bi-key me-2"></i>Ganti Password</button></li>
+        <li><button class="dropdown-item py-2" type="button" id="btnInstallApp" hidden><i class="bi bi-phone me-2"></i>Pasang Aplikasi</button></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><button class="dropdown-item py-2 text-danger" type="button" id="btnLogout"><i class="bi bi-box-arrow-right me-2"></i>Keluar</button></li>
+      </ul>
+    </div>
+  </header>
+
+  <!-- Banner offline -->
+  <div class="offline-banner" id="offlineBanner" hidden>
+    <i class="bi bi-wifi-off"></i>
+    <span>Mode offline — data baru disimpan di HP dan dikirim otomatis saat online.</span>
+  </div>
+
+  <!-- NAVIGASI TAB (bawah di HP, atas di tablet/desktop) -->
+  <nav class="app-nav" id="appNav" aria-label="Navigasi utama">
+    <button type="button" class="nav-btn active" data-tab="data" aria-controls="tab-data">
+      <i class="bi bi-people-fill"></i><span>Data Bumil</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="form" aria-controls="tab-form">
+      <i class="bi bi-plus-circle-fill"></i><span>Tambah Data</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="export" aria-controls="tab-export">
+      <i class="bi bi-file-earmark-excel-fill"></i><span>Export</span>
+    </button>
+    <button type="button" class="nav-btn admin-only" data-tab="admin" aria-controls="tab-admin" hidden>
+      <i class="bi bi-gear-fill"></i><span>Pengaturan</span>
+    </button>
+  </nav>
+
+  <main class="app-main">
+
+    <!-- ==================================================================
+         TAB 1 — DATA BUMIL
+         ================================================================== -->
+    <section class="tab-section" id="tab-data" data-tab-section="data">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h2 class="section-title"><i class="bi bi-people-fill"></i> Data Ibu Hamil</h2>
+        <small class="text-muted" id="lastSyncText">Belum sinkron</small>
+      </div>
+
+      <!-- Statistik -->
+      <div class="stat-grid mb-3">
+        <div class="stat-card total">
+          <div class="stat-label">Total Bumil</div>
+          <div class="stat-value" id="statTotal">0</div>
+        </div>
+        <div class="stat-card punya">
+          <div class="stat-label">Punya NIK</div>
+          <div class="stat-value" id="statPunya">0</div>
+        </div>
+        <div class="stat-card belum">
+          <div class="stat-label">Belum NIK</div>
+          <div class="stat-value" id="statBelum">0</div>
+        </div>
+        <div class="stat-card pending">
+          <div class="stat-label">Belum Terkirim</div>
+          <div class="stat-value" id="statPending">0</div>
+        </div>
+      </div>
+
+      <!-- Filter -->
+      <div class="card filter-card mb-3">
+        <div class="card-body p-3">
+          <div class="input-group mb-2">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="search" class="form-control" id="fSearch" placeholder="Cari nama atau NIK…" autocomplete="off">
+          </div>
+
+          <button class="btn btn-sm btn-light filter-toggle d-md-none" type="button"
+                  data-bs-toggle="collapse" data-bs-target="#filterCollapse" aria-expanded="false">
+            <span><i class="bi bi-funnel"></i> Filter</span><i class="bi bi-chevron-down"></i>
+          </button>
+
+          <div class="collapse d-md-block" id="filterCollapse">
+            <div class="row g-2 mt-1">
+              <div class="col-6 col-md-3">
+                <label for="fBulan" class="form-label small mb-1">Bulan</label>
+                <select class="form-select" id="fBulan">
+                  <option value="">Semua Bulan</option>
+                  <option value="1">Januari</option>
+                  <option value="2">Februari</option>
+                  <option value="3">Maret</option>
+                  <option value="4">April</option>
+                  <option value="5">Mei</option>
+                  <option value="6">Juni</option>
+                  <option value="7">Juli</option>
+                  <option value="8">Agustus</option>
+                  <option value="9">September</option>
+                  <option value="10">Oktober</option>
+                  <option value="11">November</option>
+                  <option value="12">Desember</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-2">
+                <label for="fTahun" class="form-label small mb-1">Tahun</label>
+                <select class="form-select" id="fTahun" data-year-select>
+                  <option value="">Semua</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="fDesa" class="form-label small mb-1">Desa</label>
+                <select class="form-select" id="fDesa" data-desa-select>
+                  <option value="">Semua Desa</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="fPosyandu" class="form-label small mb-1">Posyandu</label>
+                <select class="form-select" id="fPosyandu">
+                  <option value="">Semua Posyandu</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-1 d-flex align-items-end">
+                <button type="button" class="btn btn-outline-secondary w-100" id="btnResetFilter" title="Reset filter">
+                  <i class="bi bi-x-circle"></i><span class="d-md-none">Reset Filter</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <small class="text-muted" id="bumilCountText">Menampilkan 0 data</small>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Urutkan">
+          <select class="form-select form-select-sm" id="fSort" style="min-height:36px">
+            <option value="terbaru">Terbaru</option>
+            <option value="nama">Nama A–Z</option>
+            <option value="hpl">HPL Terdekat</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Tabel (berubah jadi kartu di HP) -->
+      <div class="card table-wrap-card">
+        <div class="table-responsive">
+          <table class="table table-hover table-bumil table-responsive-cards" id="bumilTable">
+            <thead>
+              <tr>
+                <th>Nama Ibu</th>
+                <th>NIK</th>
+                <th>Status</th>
+                <th>Desa / Posyandu</th>
+                <th>Periode</th>
+                <th>HPL</th>
+                <th class="text-end">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="bumilTbody">
+              <!-- Diisi oleh app.js. Contoh struktur 1 baris:
+              <tr data-id="BML-...">
+                <td class="cell-main" data-label="Nama">SITI AMINAH <span class="badge badge-pending">Belum terkirim</span></td>
+                <td class="nik" data-label="NIK">3201xxxxxxxxxxxx</td>
+                <td data-label="Status"><span class="badge badge-nik punya">Punya NIK</span></td>
+                <td data-label="Wilayah">DESA / POSYANDU</td>
+                <td data-label="Periode">Des 2026</td>
+                <td data-label="HPL">12/05/2027</td>
+                <td class="actions">
+                  <button class="btn btn-sm btn-outline-secondary btn-icon" data-action="detail"><i class="bi bi-eye"></i></button>
+                  <button class="btn btn-sm btn-outline-primary btn-icon" data-action="edit"><i class="bi bi-pencil"></i></button>
+                  <button class="btn btn-sm btn-outline-danger btn-icon" data-action="delete"><i class="bi bi-trash"></i></button>
+                </td>
+              </tr> -->
+            </tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="bumilEmpty" hidden>
+          <i class="bi bi-inbox"></i>
+          <div class="fw-semibold">Belum ada data</div>
+          <small>Tekan tombol <b>+</b> untuk menambah data ibu hamil.</small>
+        </div>
+      </div>
+
+      <nav class="mt-3" aria-label="Halaman data">
+        <ul class="pagination pagination-sm justify-content-center mb-0" id="bumilPagination"></ul>
+      </nav>
+
+      <button type="button" class="fab" id="fabAdd" aria-label="Tambah data bumil"><i class="bi bi-plus-lg"></i></button>
+    </section>
+
+    <!-- ==================================================================
+         TAB 2 — FORM TAMBAH / EDIT (WIZARD 4 LANGKAH)
+         ================================================================== -->
+    <section class="tab-section" id="tab-form" data-tab-section="form" hidden>
+      <div class="form-wizard-card">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h2 class="section-title" id="formTitle"><i class="bi bi-person-plus-fill"></i> Tambah Data Bumil</h2>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCancelEdit" hidden>
+            <i class="bi bi-x-lg"></i> Batal Edit
+          </button>
+        </div>
+
+        <div class="alert alert-info py-2 small d-flex align-items-center gap-2" id="draftInfo" hidden>
+          <i class="bi bi-journal-text"></i>
+          <span class="flex-fill">Ada draf yang belum selesai.</span>
+          <button type="button" class="btn btn-sm btn-link p-0" id="btnDiscardDraft">Buang draf</button>
+        </div>
+
+        <!-- Stepper -->
+        <ol class="wizard-steps" id="wizardSteps">
+          <li class="active" data-step="1"><div class="step-circle">1</div>Periode &amp; Wilayah</li>
+          <li data-step="2"><div class="step-circle">2</div>Identitas</li>
+          <li data-step="3"><div class="step-circle">3</div>Klinis</li>
+          <li data-step="4"><div class="step-circle">4</div>Jaminan &amp; Alamat</li>
+        </ol>
+
+        <div class="card">
+          <div class="card-body p-3 p-md-4">
+            <form id="bumilForm" novalidate autocomplete="off">
+              <input type="hidden" name="ID_Data" id="ID_Data">
+              <input type="hidden" name="Kecamatan" id="Kecamatan">
+              <input type="hidden" name="Puskesmas" id="Puskesmas">
+
+              <!-- ---------------- STEP 1 : PERIODE & WILAYAH ---------------- -->
+              <div class="wizard-pane active" data-step="1">
+                <div class="wizard-pane-title"><i class="bi bi-calendar3"></i> Langkah 1 — Periode &amp; Wilayah</div>
+                <div class="row g-3">
+                  <div class="col-6">
+                    <label for="Bulan" class="form-label">Bulan <span class="req">*</span></label>
+                    <select class="form-select" id="Bulan" name="Bulan" required>
+                      <option value="">Pilih…</option>
+                      <option value="1">Januari</option>
+                      <option value="2">Februari</option>
+                      <option value="3">Maret</option>
+                      <option value="4">April</option>
+                      <option value="5">Mei</option>
+                      <option value="6">Juni</option>
+                      <option value="7">Juli</option>
+                      <option value="8">Agustus</option>
+                      <option value="9">September</option>
+                      <option value="10">Oktober</option>
+                      <option value="11">November</option>
+                      <option value="12">Desember</option>
+                    </select>
+                    <div class="invalid-feedback">Pilih bulan.</div>
+                  </div>
+                  <div class="col-6">
+                    <label for="Tahun" class="form-label">Tahun <span class="req">*</span></label>
+                    <select class="form-select" id="Tahun" name="Tahun" required data-year-select>
+                      <option value="">Pilih…</option>
+                    </select>
+                    <div class="invalid-feedback">Pilih tahun.</div>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="Desa" class="form-label">Desa <span class="req">*</span></label>
+                    <select class="form-select" id="Desa" name="Desa" required data-desa-select>
+                      <option value="">Pilih desa…</option>
+                    </select>
+                    <div class="form-text" id="desaLockInfo" hidden><i class="bi bi-lock-fill"></i> Terkunci sesuai desa binaan Anda.</div>
+                    <div class="invalid-feedback">Pilih desa.</div>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="Posyandu" class="form-label">Posyandu <span class="req">*</span></label>
+                    <select class="form-select" id="Posyandu" name="Posyandu" required disabled>
+                      <option value="">Pilih desa dulu…</option>
+                    </select>
+                    <div class="invalid-feedback">Pilih posyandu.</div>
+                  </div>
+                  <div class="col-12">
+                    <span class="form-label d-block">Status NIK Ibu Hamil <span class="req">*</span></span>
+                    <div class="choice-group" id="statusNikGroup" role="radiogroup">
+                      <input type="radio" name="Status_NIK" id="statusPunya" value="PUNYA_NIK" required>
+                      <label for="statusPunya"><i class="bi bi-person-vcard"></i>Punya NIK</label>
+                      <input type="radio" name="Status_NIK" id="statusBelum" value="BELUM_NIK">
+                      <label for="statusBelum"><i class="bi bi-person-exclamation"></i>Belum Punya NIK</label>
+                    </div>
+                    <div class="invalid-feedback d-block" id="statusNikError" hidden>Pilih status NIK.</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ---------------- STEP 2 : IDENTITAS ---------------- -->
+              <div class="wizard-pane" data-step="2">
+                <div class="wizard-pane-title"><i class="bi bi-person-vcard"></i> Langkah 2 — Identitas</div>
+                <div class="row g-3">
+                  <div class="col-12">
+                    <label for="nama" class="form-label">Nama Ibu Hamil <span class="req">*</span></label>
+                    <input type="text" class="form-control text-uppercase" id="nama" name="nama"
+                           maxlength="100" autocapitalize="characters" required>
+                    <div class="invalid-feedback">Nama wajib diisi.</div>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="NIK" class="form-label">NIK <span class="req" id="nikReq">*</span></label>
+                    <input type="text" class="form-control font-monospace" id="NIK" name="NIK"
+                           inputmode="numeric" pattern="\d{16}" maxlength="16" data-digits="16">
+                    <div class="form-text digit-counter" data-counter-for="NIK">0/16</div>
+                    <div class="form-text text-warning" id="nikDisabledInfo" hidden>
+                      <i class="bi bi-info-circle"></i> Dinonaktifkan karena status Belum Punya NIK.
+                    </div>
+                    <div class="invalid-feedback">NIK wajib 16 digit angka.</div>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="no_kk" class="form-label">No. KK</label>
+                    <input type="text" class="form-control font-monospace" id="no_kk" name="no_kk"
+                           inputmode="numeric" pattern="\d{16}" maxlength="16" data-digits="16">
+                    <div class="form-text digit-counter" data-counter-for="no_kk">0/16</div>
+                    <div class="invalid-feedback">No. KK harus 16 digit angka.</div>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="tanggal_lahir" class="form-label">Tanggal Lahir</label>
+                    <input type="date" class="form-control" id="tanggal_lahir" name="tanggal_lahir">
+                    <div class="form-text" id="umurInfo"></div>
+                    <div class="invalid-feedback">Tanggal lahir tidak valid.</div>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="pendidikan" class="form-label">Pendidikan Terakhir</label>
+                    <select class="form-select" id="pendidikan" name="pendidikan">
+                      <option value="">Pilih…</option>
+                      <option>Tidak Sekolah</option>
+                      <option>SD / Sederajat</option>
+                      <option>SMP / Sederajat</option>
+                      <option>SMA / Sederajat</option>
+                      <option>D1 / D2 / D3</option>
+                      <option>D4 / S1</option>
+                      <option>S2 / S3</option>
+                    </select>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="pekerjaan" class="form-label">Pekerjaan</label>
+                    <select class="form-select" id="pekerjaan" name="pekerjaan">
+                      <option value="">Pilih…</option>
+                      <option>Ibu Rumah Tangga (IRT)</option>
+                      <option>Petani / Pekebun</option>
+                      <option>Buruh / Karyawan Swasta</option>
+                      <option>Wiraswasta / Pedagang</option>
+                      <option>PNS / TNI / Polri</option>
+                      <option>Guru / Tenaga Pengajar</option>
+                      <option>Lainnya</option>
+                    </select>
+                  </div>
+                  <div class="col-12 col-md-6" id="pekerjaanLainnyaWrap" hidden>
+                    <label for="pekerjaan_lainnya" class="form-label">Sebutkan Pekerjaan</label>
+                    <input type="text" class="form-control" id="pekerjaan_lainnya" maxlength="60"
+                           placeholder="mis. Bidan, Penjahit…">
+                    <div class="form-text">Akan disimpan sebagai "Lainnya - …".</div>
+                  </div>
+                  <div class="col-12"><hr class="my-1"></div>
+                  <div class="col-12 col-md-6">
+                    <label for="nama_suami" class="form-label">Nama Suami</label>
+                    <input type="text" class="form-control text-uppercase" id="nama_suami" name="nama_suami"
+                           maxlength="100" autocapitalize="characters">
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="nik_suami" class="form-label">NIK Suami</label>
+                    <input type="text" class="form-control font-monospace" id="nik_suami" name="nik_suami"
+                           inputmode="numeric" pattern="\d{16}" maxlength="16" data-digits="16">
+                    <div class="form-text digit-counter" data-counter-for="nik_suami">0/16</div>
+                    <div class="invalid-feedback">NIK suami harus 16 digit angka.</div>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="no_telp" class="form-label">No. Telp / HP</label>
+                    <div class="input-group has-validation">
+                      <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                      <input type="tel" class="form-control" id="no_telp" name="no_telp"
+                             inputmode="tel" maxlength="16" placeholder="08xxxxxxxxxx" pattern="\+?\d{8,15}">
+                      <div class="invalid-feedback">Nomor telepon 8–15 digit.</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ---------------- STEP 3 : KLINIS & KEHAMILAN ---------------- -->
+              <div class="wizard-pane" data-step="3">
+                <div class="wizard-pane-title"><i class="bi bi-clipboard2-pulse"></i> Langkah 3 — Klinis &amp; Kehamilan</div>
+                <div class="row g-3">
+                  <div class="col-6 col-md-3">
+                    <label for="kehamilan_ke" class="form-label">Kehamilan Ke-</label>
+                    <input type="number" class="form-control" id="kehamilan_ke" name="kehamilan_ke"
+                           inputmode="numeric" min="1" max="20" step="1">
+                    <div class="invalid-feedback">1–20</div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label for="lila" class="form-label">LiLA</label>
+                    <div class="input-group has-validation">
+                      <input type="number" class="form-control" id="lila" name="lila"
+                             inputmode="decimal" min="10" max="50" step="0.1">
+                      <span class="input-group-text">cm</span>
+                      <div class="invalid-feedback">10–50 cm</div>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label for="berat_badan_sebelum_hamil" class="form-label">BB Sblm Hamil</label>
+                    <div class="input-group has-validation">
+                      <input type="number" class="form-control" id="berat_badan_sebelum_hamil" name="berat_badan_sebelum_hamil"
+                             inputmode="decimal" min="20" max="200" step="0.1">
+                      <span class="input-group-text">kg</span>
+                      <div class="invalid-feedback">20–200 kg</div>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label for="tinggi_sebelum_hamil" class="form-label">TB Sblm Hamil</label>
+                    <div class="input-group has-validation">
+                      <input type="number" class="form-control" id="tinggi_sebelum_hamil" name="tinggi_sebelum_hamil"
+                             inputmode="decimal" min="100" max="220" step="0.1">
+                      <span class="input-group-text">cm</span>
+                      <div class="invalid-feedback">100–220 cm</div>
+                    </div>
+                  </div>
+                  <div class="col-12">
+                    <div class="info-box" id="giziInfo" hidden></div>
+                  </div>
+
+                  <div class="col-12">
+                    <span class="form-label d-block">Jarak dengan Kehamilan Sebelumnya</span>
+                    <div class="row g-2">
+                      <div class="col-6">
+                        <div class="input-group has-validation">
+                          <input type="number" class="form-control" id="jarak_tahun" name="jarak_tahun"
+                                 inputmode="numeric" min="0" max="50" step="1" aria-label="Jarak tahun">
+                          <span class="input-group-text">tahun</span>
+                          <div class="invalid-feedback">0–50</div>
+                        </div>
+                      </div>
+                      <div class="col-6">
+                        <div class="input-group has-validation">
+                          <input type="number" class="form-control" id="jarak_bulan" name="jarak_bulan"
+                                 inputmode="numeric" min="0" max="11" step="1" aria-label="Jarak bulan">
+                          <span class="input-group-text">bulan</span>
+                          <div class="invalid-feedback">0–11</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-text">Kosongkan bila kehamilan pertama.</div>
+                  </div>
+
+                  <div class="col-12 col-md-6">
+                    <label for="hpht" class="form-label">HPHT (Hari Pertama Haid Terakhir)</label>
+                    <input type="date" class="form-control" id="hpht" name="hpht">
+                    <div class="invalid-feedback">HPHT tidak boleh di masa depan.</div>
+                  </div>
+                  <div class="col-12 col-md-6 d-flex align-items-end">
+                    <div class="info-box w-100" id="hplInfo">
+                      <i class="bi bi-calendar-heart"></i>
+                      <div>
+                        <div>Estimasi HPL: <strong id="hplValue">—</strong></div>
+                        <small id="usiaKehamilanValue">Isi HPHT untuk menghitung HPL &amp; usia kehamilan.</small>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="col-6 col-md-3">
+                    <label for="gol_darah" class="form-label">Gol. Darah</label>
+                    <select class="form-select" id="gol_darah" name="gol_darah">
+                      <option value="">Pilih…</option>
+                      <option value="A">A</option>
+                      <option value="B">B</option>
+                      <option value="AB">AB</option>
+                      <option value="O">O</option>
+                      <option value="TIDAK TAHU">Tidak Tahu</option>
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label for="rhesus" class="form-label">Rhesus</label>
+                    <select class="form-select" id="rhesus" name="rhesus">
+                      <option value="">Pilih…</option>
+                      <option value="POSITIF (+)">Positif (+)</option>
+                      <option value="NEGATIF (-)">Negatif (-)</option>
+                      <option value="TIDAK TAHU">Tidak Tahu</option>
+                    </select>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="kepemilikan_buku_KIA" class="form-label">Kepemilikan Buku KIA</label>
+                    <select class="form-select" id="kepemilikan_buku_KIA" name="kepemilikan_buku_KIA">
+                      <option value="">Pilih…</option>
+                      <option>Ya (Punya)</option>
+                      <option>Tidak Punya</option>
+                    </select>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="riwayat_penyakit" class="form-label">Riwayat Penyakit</label>
+                    <textarea class="form-control" id="riwayat_penyakit" name="riwayat_penyakit" rows="2"
+                              maxlength="300" placeholder="mis. Hipertensi, Diabetes, Asma… (kosongkan bila tidak ada)"></textarea>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="alergi" class="form-label">Alergi</label>
+                    <textarea class="form-control" id="alergi" name="alergi" rows="2"
+                              maxlength="300" placeholder="mis. Obat, makanan… (kosongkan bila tidak ada)"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ---------------- STEP 4 : JAMINAN & ALAMAT ---------------- -->
+              <div class="wizard-pane" data-step="4">
+                <div class="wizard-pane-title"><i class="bi bi-shield-plus"></i> Langkah 4 — Jaminan &amp; Alamat</div>
+                <div class="row g-3">
+                  <div class="col-12 col-md-6">
+                    <label for="jaminan" class="form-label">Jenis Jaminan Kesehatan</label>
+                    <select class="form-select" id="jaminan" name="jaminan">
+                      <option value="">Pilih…</option>
+                      <option>JKN / KIS (PBI)</option>
+                      <option>JKN / KIS (Non-PBI / Mandiri)</option>
+                      <option>Jamkesda</option>
+                      <option>Asuransi Swasta</option>
+                      <option>Umum / Tidak Ada</option>
+                    </select>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="no_jaminan" class="form-label">No. Jaminan / No. Kartu</label>
+                    <input type="text" class="form-control font-monospace" id="no_jaminan" name="no_jaminan"
+                           inputmode="numeric" maxlength="25">
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="faskes_tk1" class="form-label">Faskes Tingkat 1</label>
+                    <input type="text" class="form-control text-uppercase" id="faskes_tk1" name="faskes_tk1"
+                           value="UPT PUSKESMAS PABUARAN" maxlength="100" list="faskesList">
+                    <datalist id="faskesList">
+                      <option value="UPT PUSKESMAS PABUARAN">
+                    </datalist>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="faskes_rujukan" class="form-label">Faskes Rujukan</label>
+                    <input type="text" class="form-control text-uppercase" id="faskes_rujukan" name="faskes_rujukan"
+                           maxlength="100" placeholder="mis. RSUD …">
+                  </div>
+                  <div class="col-12">
+                    <label for="alamat" class="form-label">Alamat (Kampung / Dusun / Jalan)</label>
+                    <textarea class="form-control" id="alamat" name="alamat" rows="2" maxlength="250"></textarea>
+                  </div>
+                  <div class="col-6">
+                    <label for="rt" class="form-label">RT</label>
+                    <input type="text" class="form-control" id="rt" name="rt"
+                           inputmode="numeric" maxlength="3" pattern="\d{1,3}" placeholder="001">
+                    <div class="invalid-feedback">Maks. 3 digit.</div>
+                  </div>
+                  <div class="col-6">
+                    <label for="rw" class="form-label">RW</label>
+                    <input type="text" class="form-control" id="rw" name="rw"
+                           inputmode="numeric" maxlength="3" pattern="\d{1,3}" placeholder="001">
+                    <div class="invalid-feedback">Maks. 3 digit.</div>
+                  </div>
+
+                  <!-- Ringkasan sebelum simpan -->
+                  <div class="col-12">
+                    <div class="card bg-light border-0 mt-2">
+                      <div class="card-body p-3">
+                        <div class="fw-bold mb-2"><i class="bi bi-list-check text-primary"></i> Ringkasan Data</div>
+                        <dl class="row review-list mb-0 small" id="reviewSummary">
+                          <!-- Diisi app.js -->
+                        </dl>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tombol navigasi wizard -->
+              <div class="wizard-actions">
+                <button type="button" class="btn btn-outline-secondary" id="btnPrev" disabled>
+                  <i class="bi bi-chevron-left"></i> Kembali
+                </button>
+                <span class="spacer d-none d-md-block"></span>
+                <button type="button" class="btn btn-primary" id="btnNext">
+                  Lanjut <i class="bi bi-chevron-right"></i>
+                </button>
+                <button type="submit" class="btn btn-primary" id="btnSubmit" hidden>
+                  <i class="bi bi-check2-circle"></i> <span id="btnSubmitText">Simpan Data</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 3 — EXPORT LAPORAN
+         ================================================================== -->
+    <section class="tab-section" id="tab-export" data-tab-section="export" hidden>
+      <h2 class="section-title mb-3"><i class="bi bi-file-earmark-excel-fill"></i> Export Laporan Excel</h2>
+
+      <div class="alert alert-warning small d-flex gap-2" id="exportOfflineWarn" hidden>
+        <i class="bi bi-wifi-off"></i>
+        <span>Export membutuhkan koneksi internet. Sambungkan HP ke internet lalu coba lagi.</span>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-body p-3 p-md-4">
+          <form id="exportForm" novalidate>
+            <div class="row g-3">
+              <div class="col-6 col-md-3">
+                <label for="eBulan" class="form-label">Bulan</label>
+                <select class="form-select" id="eBulan" name="bulan">
+                  <option value="">Semua (Tahunan)</option>
+                  <option value="1">Januari</option>
+                  <option value="2">Februari</option>
+                  <option value="3">Maret</option>
+                  <option value="4">April</option>
+                  <option value="5">Mei</option>
+                  <option value="6">Juni</option>
+                  <option value="7">Juli</option>
+                  <option value="8">Agustus</option>
+                  <option value="9">September</option>
+                  <option value="10">Oktober</option>
+                  <option value="11">November</option>
+                  <option value="12">Desember</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="eTahun" class="form-label">Tahun <span class="req">*</span></label>
+                <select class="form-select" id="eTahun" name="tahun" required data-year-select>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="eDesa" class="form-label">Desa</label>
+                <select class="form-select" id="eDesa" name="desa" data-desa-select>
+                  <option value="">Semua Desa</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <span class="form-label d-block">Bentuk File</span>
+                <div class="choice-group">
+                  <input type="radio" name="mode" id="modePerDesa" value="perDesa" checked>
+                  <label for="modePerDesa"><i class="bi bi-files"></i>1 Sheet per Desa</label>
+                  <input type="radio" name="mode" id="modeSingle" value="single">
+                  <label for="modeSingle"><i class="bi bi-file-earmark-spreadsheet"></i>1 Sheet Gabungan</label>
+                </div>
+              </div>
+              <div class="col-12 col-md-6">
+                <span class="form-label d-block">Cara Unduh</span>
+                <div class="choice-group">
+                  <input type="radio" name="delivery" id="deliveryBase64" value="base64" checked>
+                  <label for="deliveryBase64"><i class="bi bi-download"></i>Langsung ke HP<small class="fw-normal text-muted">(lebih aman)</small></label>
+                  <input type="radio" name="delivery" id="deliveryLink" value="link">
+                  <label for="deliveryLink"><i class="bi bi-link-45deg"></i>Link Google Drive<small class="fw-normal text-muted">(berlaku 24 jam)</small></label>
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="info-box">
+                  <i class="bi bi-info-circle"></i>
+                  <div class="small">
+                    Format laporan 62 kolom: <b>A–F</b> identitas &amp; total bumil,
+                    <b>G–AG</b> bumil punya NIK, <b>AH–BJ</b> bumil belum punya NIK.
+                    Data yang belum terkirim (offline) <b>tidak</b> ikut ter-export — sinkronkan dulu.
+                  </div>
+                </div>
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn btn-primary btn-lg w-100" id="btnExport">
+                  <i class="bi bi-file-earmark-arrow-down"></i> Buat File Excel
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="export-result" id="exportResult" hidden>
+        <div class="d-flex gap-3 align-items-start">
+          <i class="bi bi-check-circle-fill text-success fs-2"></i>
+          <div class="flex-fill">
+            <div class="fw-bold" id="exportFileName">-</div>
+            <div class="small text-muted mb-2" id="exportSummary">-</div>
+            <a class="btn btn-success" id="exportDownloadLink" href="#" target="_blank" rel="noopener" hidden>
+              <i class="bi bi-download"></i> Unduh File
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 4 — PENGATURAN ADMIN (khusus ADMIN)
+         ================================================================== -->
+    <section class="tab-section admin-only" id="tab-admin" data-tab-section="admin" hidden>
+      <h2 class="section-title mb-3"><i class="bi bi-gear-fill"></i> Pengaturan Admin</h2>
+
+      <ul class="nav nav-pills admin-subnav gap-2 mb-3" id="adminSubTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#admin-wilayah" type="button" role="tab">
+            <i class="bi bi-geo-alt-fill"></i> Desa &amp; Posyandu
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" data-bs-toggle="pill" data-bs-target="#admin-users" type="button" role="tab">
+            <i class="bi bi-person-badge-fill"></i> Akun Pengguna
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <!-- ---------- Master Wilayah ---------- -->
+        <div class="tab-pane fade show active" id="admin-wilayah" role="tabpanel">
+          <div class="d-flex gap-2 mb-3">
+            <div class="input-group flex-fill">
+              <span class="input-group-text"><i class="bi bi-search"></i></span>
+              <input type="search" class="form-control" id="wilayahSearch" placeholder="Cari desa / posyandu…">
+            </div>
+            <button type="button" class="btn btn-primary" id="btnAddWilayah">
+              <i class="bi bi-plus-lg"></i><span class="d-none d-sm-inline">Tambah</span>
+            </button>
+          </div>
+          <div class="card table-wrap-card">
+            <div class="table-responsive">
+              <table class="table table-hover table-bumil table-responsive-cards mb-0">
+                <thead>
+                  <tr>
+                    <th>Desa</th>
+                    <th>Posyandu</th>
+                    <th>Kecamatan</th>
+                    <th>Puskesmas</th>
+                    <th class="text-end">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="wilayahTbody">
+                  <!-- Diisi app.js -->
+                </tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="wilayahEmpty" hidden>
+              <i class="bi bi-geo"></i>
+              <div class="fw-semibold">Belum ada data wilayah</div>
+              <small>Tambahkan desa &amp; posyandu terlebih dahulu sebelum pendataan.</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---------- Akun Pengguna ---------- -->
+        <div class="tab-pane fade" id="admin-users" role="tabpanel">
+          <div class="d-flex gap-2 mb-3">
+            <div class="input-group flex-fill">
+              <span class="input-group-text"><i class="bi bi-search"></i></span>
+              <input type="search" class="form-control" id="userSearch" placeholder="Cari nama / username…">
+            </div>
+            <button type="button" class="btn btn-primary" id="btnAddUser">
+              <i class="bi bi-person-plus"></i><span class="d-none d-sm-inline">Tambah</span>
+            </button>
+          </div>
+          <div class="card table-wrap-card">
+            <div class="table-responsive">
+              <table class="table table-hover table-bumil table-responsive-cards mb-0">
+                <thead>
+                  <tr>
+                    <th>Nama Lengkap</th>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Desa Binaan</th>
+                    <th>Status</th>
+                    <th class="text-end">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="userTbody">
+                  <!-- Diisi app.js -->
+                </tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="userEmpty" hidden>
+              <i class="bi bi-person-x"></i>
+              <div class="fw-semibold">Belum ada akun bidan</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</section>
+
+<!-- ======================================================================
+     MODAL: DETAIL BUMIL
+     ====================================================================== -->
+<div class="modal fade" id="modalDetail" tabindex="-1" aria-labelledby="modalDetailTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalDetailTitle"><i class="bi bi-person-lines-fill text-primary"></i> Detail Ibu Hamil</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        <dl class="row review-list mb-0" id="detailBody"><!-- Diisi app.js --></dl>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
+        <button type="button" class="btn btn-primary" id="btnDetailEdit"><i class="bi bi-pencil"></i> Edit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================
+     MODAL: TAMBAH / EDIT WILAYAH
+     ====================================================================== -->
+<div class="modal fade" id="modalWilayah" tabindex="-1" aria-labelledby="modalWilayahTitle" aria-hidden="true">
+  <div class="modal-dialog modal-fullscreen-sm-down">
+    <form class="modal-content" id="wilayahForm" novalidate>
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalWilayahTitle"><i class="bi bi-geo-alt-fill text-primary"></i> Tambah Desa / Posyandu</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="ID_Wilayah" id="wID">
+        <div class="mb-3">
+          <label for="wKecamatan" class="form-label">Kecamatan <span class="req">*</span></label>
+          <input type="text" class="form-control text-uppercase" id="wKecamatan" name="Kecamatan" value="PABUARAN" required maxlength="60">
+          <div class="invalid-feedback">Wajib diisi.</div>
+        </div>
+        <div class="mb-3">
+          <label for="wPuskesmas" class="form-label">Puskesmas <span class="req">*</span></label>
+          <input type="text" class="form-control text-uppercase" id="wPuskesmas" name="Puskesmas" value="UPT PUSKESMAS PABUARAN" required maxlength="80">
+          <div class="invalid-feedback">Wajib diisi.</div>
+        </div>
+        <div class="mb-3">
+          <label for="wDesa" class="form-label">Desa <span class="req">*</span></label>
+          <input type="text" class="form-control text-uppercase" id="wDesa" name="Desa" list="desaDatalist" required maxlength="60"
+                 placeholder="Ketik nama desa…">
+          <datalist id="desaDatalist"><!-- Diisi app.js --></datalist>
+          <div class="form-text">Pilih desa yang sudah ada agar ejaannya sama.</div>
+          <div class="invalid-feedback">Wajib diisi.</div>
+        </div>
+        <div class="mb-1">
+          <label for="wPosyandu" class="form-label">Nama Posyandu <span class="req">*</span></label>
+          <input type="text" class="form-control text-uppercase" id="wPosyandu" name="Posyandu" required maxlength="80"
+                 placeholder="mis. POSYANDU MAWAR 1">
+          <div class="invalid-feedback">Wajib diisi.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Simpan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ======================================================================
+     MODAL: TAMBAH / EDIT USER
+     ====================================================================== -->
+<div class="modal fade" id="modalUser" tabindex="-1" aria-labelledby="modalUserTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+    <form class="modal-content" id="userForm" novalidate autocomplete="off">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalUserTitle"><i class="bi bi-person-badge-fill text-primary"></i> Tambah Akun</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="ID_User" id="uID">
+        <div class="mb-3">
+          <label for="uNama" class="form-label">Nama Lengkap <span class="req">*</span></label>
+          <input type="text" class="form-control" id="uNama" name="Nama_Lengkap" required maxlength="100"
+                 placeholder="mis. Bdn. Siti Rahmah, A.Md.Keb">
+          <div class="invalid-feedback">Wajib diisi.</div>
+        </div>
+        <div class="mb-3">
+          <label for="uUsername" class="form-label">Username <span class="req">*</span></label>
+          <input type="text" class="form-control" id="uUsername" name="Username" required
+                 pattern="[a-z0-9._\-]{3,30}" maxlength="30" autocapitalize="none" spellcheck="false" autocomplete="off">
+          <div class="form-text">3–30 karakter: huruf kecil, angka, titik, minus, garis bawah.</div>
+          <div class="invalid-feedback">Format username tidak valid.</div>
+        </div>
+        <div class="mb-3">
+          <label for="uPassword" class="form-label">Password <span class="req" id="uPasswordReq">*</span></label>
+          <div class="input-group has-validation">
+            <input type="password" class="form-control" id="uPassword" name="Password" minlength="6" autocomplete="new-password">
+            <button class="btn btn-outline-secondary btn-icon" type="button" data-toggle-password="uPassword" aria-label="Tampilkan password">
+              <i class="bi bi-eye"></i>
+            </button>
+            <div class="invalid-feedback">Minimal 6 karakter.</div>
+          </div>
+          <div class="form-text" id="uPasswordHint">Minimal 6 karakter.</div>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-6">
+            <label for="uRole" class="form-label">Role <span class="req">*</span></label>
+            <select class="form-select" id="uRole" name="Role" required>
+              <option value="BIDAN">BIDAN</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label for="uStatus" class="form-label">Status</label>
+            <select class="form-select" id="uStatus" name="Status">
+              <option value="AKTIF">AKTIF</option>
+              <option value="NONAKTIF">NONAKTIF</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-1" id="uDesaWrap">
+          <span class="form-label d-block">Desa Binaan <span class="req">*</span></span>
+          <div class="desa-checklist" id="desaBinaanChecklist">
+            <!-- Diisi app.js: <div class="form-check"><input class="form-check-input" type="checkbox" value="DESA A" id="db_0"><label class="form-check-label" for="db_0">DESA A</label></div> -->
+            <small class="text-muted">Belum ada desa di Master Wilayah.</small>
+          </div>
+          <div class="invalid-feedback d-block" id="desaBinaanError" hidden>Pilih minimal 1 desa binaan.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Simpan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ======================================================================
+     MODAL: GANTI PASSWORD
+     ====================================================================== -->
+<div class="modal fade" id="modalPassword" tabindex="-1" aria-labelledby="modalPasswordTitle" aria-hidden="true">
+  <div class="modal-dialog modal-fullscreen-sm-down">
+    <form class="modal-content" id="passwordForm" novalidate>
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalPasswordTitle"><i class="bi bi-key-fill text-primary"></i> Ganti Password</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label for="oldPassword" class="form-label">Password Lama</label>
+          <input type="password" class="form-control" id="oldPassword" name="oldPassword" required autocomplete="current-password">
+          <div class="invalid-feedback">Wajib diisi.</div>
+        </div>
+        <div class="mb-3">
+          <label for="newPassword" class="form-label">Password Baru</label>
+          <input type="password" class="form-control" id="newPassword" name="newPassword" required minlength="6" autocomplete="new-password">
+          <div class="invalid-feedback">Minimal 6 karakter.</div>
+        </div>
+        <div class="mb-1">
+          <label for="confirmPassword" class="form-label">Ulangi Password Baru</label>
+          <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" required autocomplete="new-password">
+          <div class="invalid-feedback">Password tidak sama.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Simpan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ======================================================================
+     MODAL: KONFIRMASI
+     ====================================================================== -->
+<div class="modal fade" id="modalConfirm" tabindex="-1" aria-labelledby="modalConfirmTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-body text-center p-4">
+        <i class="bi bi-exclamation-triangle-fill text-danger" style="font-size:3rem"></i>
+        <h5 class="mt-2" id="modalConfirmTitle">Yakin?</h5>
+        <p class="text-muted mb-0" id="confirmMessage">Tindakan ini tidak bisa dibatalkan.</p>
+      </div>
+      <div class="modal-footer justify-content-center border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-danger flex-fill" id="btnConfirmYes"><i class="bi bi-trash"></i> Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================
+     UTILITAS UI
+     ====================================================================== -->
+<div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+<div class="loading-overlay" id="loadingOverlay" hidden>
+  <div class="spinner-border" role="status"></div>
+  <div id="loadingText">Memuat…</div>
+</div>
+
+<div class="update-banner" id="updateBanner" hidden>
+  <i class="bi bi-arrow-up-circle-fill fs-4"></i>
+  <span class="flex-fill small">Versi baru SIP-BUMIL tersedia.</span>
+  <button type="button" class="btn btn-sm btn-light" id="btnUpdateApp">Perbarui</button>
+</div>
+
+<!-- ======================================================================
+     SCRIPT
+     ====================================================================== -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+
+<!-- Registrasi Service Worker + indikator online/offline dasar.
+     Logika aplikasi (login, form, sync, CRUD) ada di app.js — Tahap 3. -->
+<script>
+  (function () {
+    // ---- Indikator Online / Offline ----
+    function updateNetStatus() {
+      var online = navigator.onLine;
+      document.querySelectorAll('[data-net-status]').forEach(function (el) {
+        if (el.classList.contains('syncing')) return;
+        el.classList.toggle('online', online);
+        el.classList.toggle('offline', !online);
+        var t = el.querySelector('.net-text');
+        if (t) t.textContent = online ? 'Online' : 'Offline';
+      });
+      var banner = document.getElementById('offlineBanner');
+      if (banner) banner.hidden = online;
+      var warn = document.getElementById('exportOfflineWarn');
+      if (warn) warn.hidden = online;
+    }
+    window.addEventListener('online', updateNetStatus);
+    window.addEventListener('offline', updateNetStatus);
+    updateNetStatus();
+
+    // ---- Service Worker ----
+    if (!('serviceWorker' in navigator)) return;
+    var refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (refreshing) return;
+      refreshing = true;
+      location.reload();
+    });
+
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
+        var showUpdate = function (worker) {
+          var banner = document.getElementById('updateBanner');
+          banner.hidden = false;
+          document.getElementById('btnUpdateApp').onclick = function () {
+            worker.postMessage({ type: 'SKIP_WAITING' });
+          };
+        };
+        if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdate(nw);
+          });
+        });
+        // cek pembaruan tiap 30 menit saat aplikasi terbuka
+        setInterval(function () { reg.update().catch(function () {}); }, 30 * 60 * 1000);
+      }).catch(function (err) {
+        console.warn('Registrasi Service Worker gagal:', err);
+      });
+    });
+  })();
+</script>
+
+<script src="app.js" defer></script>
+</body>
+</html>
