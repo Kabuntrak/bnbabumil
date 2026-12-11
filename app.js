@@ -366,7 +366,7 @@ function renderAdmin() {
     $(empty).hidden = rows.length > 0;
   };
   table('#wilayahTbody', '#wilayahEmpty', '#wilayahSearch', cache.wilayah, wid, [['Kecamatan'], ['Puskesmas'], ['Desa'], ['Posyandu']]);
-  table('#userTbody', '#userEmpty', '#userSearch', cache.users, uid, [['Nama', 'Nama_Lengkap'], ['Username'], ['Role'], ['Desa_Binaan'], ['Status']]);
+  table('#userTbody', '#userEmpty', '#userSearch', cache.users, uid, [['Nama', 'Nama_Lengkap', 'namaLengkap'], ['Username'], ['Role'], ['Desa_Binaan'], ['Status']]);
   if ($('#desaDatalist')) $('#desaDatalist').innerHTML = uniq(cache.wilayah.map(w => pick(w, 'Desa'))).map(d => `<option value="${esc(d)}">`).join('');
 }
 function openWilayah(w) {
@@ -379,7 +379,7 @@ function userRole() { $('#uDesaWrap').hidden = $('#uRole').value !== 'BIDAN'; }
 function openUser(u) {
   $('#userForm').reset();
   $('#uID').value = u ? uid(u) : '';
-  $('#uNama').value = pick(u, 'Nama', 'Nama_Lengkap');
+  $('#uNama').value = pick(u, 'Nama', 'Nama_Lengkap', 'namaLengkap');
   $('#uUsername').value = pick(u, 'Username');
   if (u) { $('#uRole').value = pick(u, 'Role'); $('#uStatus').value = pick(u, 'Status'); }
   $('#uPassword').required = !u;
@@ -427,7 +427,7 @@ on('#loginForm', 'submit', e => {
     const d = await api('login', { username: $('#loginUsername').value.trim(), password: $('#loginPassword').value });
     const u = d.user || d;
     session = { token: d.token, user: {
-      username: pick(u, 'Username'), nama: pick(u, 'Nama', 'Nama_Lengkap', 'Username'),
+      username: pick(u, 'Username'), nama: pick(u, 'Nama', 'Nama_Lengkap', 'namaLengkap', 'Username'),
       role: String(pick(u, 'Role')).toUpperCase(), desa: String(pick(u, 'Desa_Binaan', 'desaBinaan')) } };
     store('session', session); $('#loginForm').reset();
     await refresh(true); showApp(); sync();
@@ -498,8 +498,17 @@ on('#userForm', 'submit', e => {
   const noDesa = role === 'BIDAN' && !desa.length;
   $('#desaBinaanError').hidden = !noDesa;
   if (noDesa) return;
-  adminSave('saveUser', { ID: $('#uID').value, ID_User: $('#uID').value, Nama: $('#uNama').value.trim(), Username: $('#uUsername').value.trim(),
-    Password: $('#uPassword').value, Role: role, Status: $('#uStatus').value, Desa_Binaan: role === 'BIDAN' ? desa.join(',') : '' }, '#modalUser');
+  // Kirim beberapa variasi nama field agar cocok dengan yang dibaca API.gs
+  const data = {};
+  const put = (keys, value) => keys.forEach(k => data[k] = value);
+  put(['ID', 'id', 'ID_User'], $('#uID').value);
+  put(['Nama', 'nama', 'Nama_Lengkap', 'nama_lengkap', 'namaLengkap'], $('#uNama').value.trim());
+  put(['Username', 'username'], $('#uUsername').value.trim());
+  put(['Password', 'password'], $('#uPassword').value);
+  put(['Role', 'role'], role);
+  put(['Status', 'status'], $('#uStatus').value);
+  put(['Desa_Binaan', 'desa_binaan', 'desaBinaan'], role === 'BIDAN' ? desa.join(',') : '');
+  adminSave('saveUser', data, '#modalUser');
 });
 on('#exportForm', 'submit', exportExcel);
 
