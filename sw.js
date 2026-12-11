@@ -15,7 +15,7 @@
  * ============================================================================
  */
 
-const CACHE_VERSION = 'v1.0.0';
+const CACHE_VERSION = 'v1.0.1';
 const STATIC_CACHE  = `sip-bumil-static-${CACHE_VERSION}`;
 const CDN_CACHE     = `sip-bumil-cdn-${CACHE_VERSION}`;
 
